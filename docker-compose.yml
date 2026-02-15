@@ -1,0 +1,9 @@
+services:
+  telebot:
+    build: .
+    container_name: telebot_service
+    restart: always
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    env_file:
+      - .env

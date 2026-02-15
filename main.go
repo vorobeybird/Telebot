@@ -59,7 +59,7 @@ func main() {
 		log.Printf("Received message")
 
 		if !authorizedUsers[c.Sender().ID] {
-			return c.Reply("Unauthorized access. You are not allowed to use this bot. Fuck off.")
+			return c.Reply("Unauthorized access. You are not allowed to use this bot.")
 		}
 
 		text := strings.ToLower(c.Text())
@@ -67,6 +67,7 @@ func main() {
 			c.Reply("Starting Jupyter Notebook...")
 			msg, err := mgr.StartJupyter(context.Background())
 			if err != nil {
+				log.Printf("Error starting Jupyter: %v", err)
 				return c.Reply("Error starting Jupyter: " + err.Error())
 			}
 			return c.Reply(msg)
@@ -76,6 +77,7 @@ func main() {
 			c.Reply("Stopping Jupyter Notebook...")
 			msg, err := mgr.StopJupyter(context.Background())
 			if err != nil {
+				log.Printf("Error stopping Jupyter: %v", err)
 				return c.Reply("Error stopping Jupyter: " + err.Error())
 			}
 			return c.Reply(msg)

@@ -21,6 +21,45 @@ func NewManager() (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Verify connection immediately
+	ctx := context.Background()
+	_, err = cli.Ping(ctx)
+	if err != nil {
+		// Try fallback to rootless socket if default fails
+		// Common paths for rootless Docker
+		var candidatePaths []string
+		if xdg := os.Getenv("XDG_RUNTIME_DIR"); xdg != "" {
+			candidatePaths = append(candidatePaths, fmt.Sprintf("unix://%s/docker.sock", xdg))
+		}
+		// Fallback for typical first user
+		candidatePaths = append(candidatePaths, "unix:///run/user/1000/docker.sock")
+
+		for _, path := range candidatePaths {
+			// Create a new client pointing to the candidate socket
+			cliRootless, errRootless := client.NewClientWithOpts(
+				client.FromEnv,
+				client.WithHost(path),
+				client.WithAPIVersionNegotiation(),
+			)
+			if errRootless == nil {
+				if _, errPing := cliRootless.Ping(ctx); errPing == nil {
+					// Success with rootless socket! Replace the client.
+					cli.Close() // Close the old failed client
+					return &Manager{cli: cliRootless}, nil
+				}
+				cliRootless.Close()
+			}
+		}
+
+		host := os.Getenv("DOCKER_HOST")
+		if host == "" {
+			host = "default (unix:///var/run/docker.sock)"
+		}
+		// Return the original error, but mention the fallback attempt
+		return nil, fmt.Errorf("failed to connect to Docker Daemon. Host: %s. Fallback paths %v also failed. Error: %w", host, candidatePaths, err)
+	}
+
 	return &Manager{cli: cli}, nil
 }
 
